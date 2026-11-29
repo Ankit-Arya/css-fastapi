@@ -303,7 +303,7 @@ def canAppend2(lst, service2, services):
         # elif(lst[-1].endStn == 'DW DN' and lst[-1].trainNum == 398) or (lst[-1].endStn == 'DW DN' and lst[-1].trainNum == 399):
         #     startEndTimeWithin = 80 <= (service2.startTime - lst[-1].endTime) <= 120
         # else:
-        startEndTimeWithin = short_break <= (service2.startTime - lst[-1].endTime) <= 150
+        startEndTimeWithin = short_break <= (service2.startTime - lst[-1].endTime) <= 120
         #startEndStnTFafterBreak = newDuty.dutyEndStn[:4] == service.startStn[:4] #chechks only station, without cosidering direction
         if lst[-1].stepbackTrainNum == "No StepBack":
             startEndRakeTF = int(lst[-1].trainNum) == int(service2.trainNum) # checks if same rake or not

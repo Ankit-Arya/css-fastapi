@@ -1,53 +1,19 @@
-# import os
-# import json
-# from fastapi import UploadFile
-# import shutil
-
-# STATUS_FILE = "status_store.json"
-
-# async def save_file_locally(execution_id: str, file: UploadFile) -> str:
-#     path = f"temp_files/{execution_id}_{file.filename}"
-#     with open(path, "wb") as buffer:
-#         shutil.copyfileobj(file.file, buffer)
-#     return path
-
-
-# def update_status(execution_id: str, step_name: str, status: str, message: str = ""):
-#     if os.path.exists(STATUS_FILE):
-#         with open(STATUS_FILE, "r") as f:
-#             statuses = json.load(f)
-#     else:
-#         statuses = {}
-
-#     steps = statuses.get(execution_id, [])
-
-#     # Remove any existing step with same name
-#     steps = [step for step in steps if step["name"] != step_name]
-
-#     # Add updated step
-#     steps.append({
-#         "name": step_name,
-#         "status": status,
-#         "message": message
-#     })
-
-#     statuses[execution_id] = steps
-
-#     with open(STATUS_FILE, "w") as f:
-#         json.dump(statuses, f, indent=2)
-
-
-# def get_status(execution_id: str) -> dict:
-#     if os.path.exists(STATUS_FILE):
-#         with open(STATUS_FILE, "r") as f:
-#             statuses = json.load(f)
-#             return {"steps": statuses.get(execution_id, [])}
-#     return {"steps": []}
 import os
 import json
 import shutil
 import threading
 from fastapi import UploadFile
+
+from motor.motor_asyncio import AsyncIOMotorClient
+
+worker_client = AsyncIOMotorClient(
+    "mongodb://localhost:27017",
+    tls=False,
+)
+
+worker_db = worker_client["user_auth_db"]
+worker_notices_collection = worker_db["notices"]
+
 
 STATUS_FILE = "status_store.json"
 _status_lock = threading.Lock()   # 🔒 global lock for JSON file
@@ -60,39 +26,60 @@ async def save_file_locally(execution_id: str, file: UploadFile) -> str:
     return path
 
 
-def update_status(execution_id: str, step_name: str, status: str, message: str = ""):
+async def update_status(execution_id: str, step_name: str, status: str, message: str = ""):
     """Thread-safe status update for a given execution_id."""
-    with _status_lock:
-        # Read existing statuses safely
-        if os.path.exists(STATUS_FILE):
-            try:
-                with open(STATUS_FILE, "r") as f:
-                    statuses = json.load(f)
-            except json.JSONDecodeError:
-                # If file got corrupted mid-write, reset it
-                statuses = {}
+
+    #update the status in the mongo db also:
+    try:
+        result = await worker_notices_collection.update_one(
+            {"executionId": execution_id},
+            {
+                "$set": {
+                    "current_status": status
+                }
+            }
+        )
+
+        if result.matched_count == 0:
+            print(f"No notice found for execution_id: {execution_id}")
         else:
-            statuses = {}
+            print(f"Status updated to {status} for {execution_id}")
 
-        steps = statuses.get(execution_id, [])
+    except Exception as e:
+        print(f"Error updating status: {e}")
 
-        # Remove any existing step with same name
-        steps = [step for step in steps if step["name"] != step_name]
+    finally:
+        with _status_lock:
+            # Read existing statuses safely
+            if os.path.exists(STATUS_FILE):
+                try:
+                    with open(STATUS_FILE, "r") as f:
+                        statuses = json.load(f)
+                except json.JSONDecodeError:
+                    # If file got corrupted mid-write, reset it
+                    statuses = {}
+            else:
+                statuses = {}
 
-        # Add updated step
-        steps.append({
-            "name": step_name,
-            "status": status,
-            "message": message
-        })
+            steps = statuses.get(execution_id, [])
 
-        statuses[execution_id] = steps
+            # Remove any existing step with same name
+            steps = [step for step in steps if step["name"] != step_name]
 
-        # Write atomically: write to temp then replace
-        tmp_file = STATUS_FILE + ".tmp"
-        with open(tmp_file, "w") as f:
-            json.dump(statuses, f, indent=2)
-        os.replace(tmp_file, STATUS_FILE)   # atomic replace
+            # Add updated step
+            steps.append({
+                "name": step_name,
+                "status": status,
+                "message": message
+            })
+
+            statuses[execution_id] = steps
+
+            # Write atomically: write to temp then replace
+            tmp_file = STATUS_FILE + ".tmp"
+            with open(tmp_file, "w") as f:
+                json.dump(statuses, f, indent=2)
+            os.replace(tmp_file, STATUS_FILE)   # atomic replace
 
 
 def get_status(execution_id: str) -> dict:

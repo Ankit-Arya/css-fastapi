@@ -70,6 +70,7 @@ from typing import List
 
 job_registry = {}  # execution_id -> { "process": Popen, "status": str }
 
+
 def _monitor_process_lines(execution_id, process):
     try:
         for line in process.stdout:
@@ -92,7 +93,7 @@ def _monitor_process_lines(execution_id, process):
 
     except Exception as e:
         print("Monitor thread error:", e)
-        job_registry[execution_id] = {"process": None, "status": "error"}
+        job_registry[execution_id] = {"process": None, "status": "error", "line_no": "1"}
 
 def process_file(execution_id: str, file_path: str, user_id: str, user_name: str, email: str, stepping_back: List, timetable_type: str):
     try:
@@ -138,7 +139,7 @@ def process_fileL1(execution_id: str, file_path: str, user_id: str, user_name: s
             cwd= os.path.join(os.path.dirname(__file__), "SCS_FILES")
         )
 
-        job_registry[execution_id] = {"process": process, "status": "running"}
+        job_registry[execution_id] = {"process": process, "status": "running", "line_no": "1"}
 
         # Start monitor thread and return immediately (so FastAPI background task completes)
         monitor_thread = threading.Thread(target=_monitor_process_lines, args=(execution_id, process), daemon=True)

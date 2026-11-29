@@ -5,11 +5,10 @@ from typing import Optional
 from fastapi import FastAPI, File, Form, HTTPException, Depends, UploadFile, APIRouter
 from models.request_models import UserSignUp, UserLogin, TokenResponse
 from services.auth_service import register_user, authenticate_user, create_access_token
-from pymongo.mongo_client import MongoClient
 import certifi
 from fastapi.middleware.cors import CORSMiddleware
-import motor.motor_asyncio
-from motor.motor_asyncio import AsyncIOMotorClient, AsyncIOMotorGridFSBucket
+from db_file import users_collection, notices_collection, fs, check_connection, SECRET_KEY, ALGORITHM
+
 
 from fastapi import FastAPI, UploadFile, Form, BackgroundTasks
 from fastapi.responses import FileResponse
@@ -21,40 +20,9 @@ from bson import ObjectId
 from fastapi.security import OAuth2PasswordBearer
 from jose import jwt, JWTError
 from dotenv import load_dotenv
+import asyncio
 
 load_dotenv()  # Load environment variables from .env file
-SECRET_KEY = os.getenv("SECRET_KEY", "your_long_secret_key")
-ALGORITHM = os.getenv("ALGORITHM", "HS256")
-
-
-uri = "mongodb://localhost:27017"
-
-# ASYNC DB CLIENT
-client = motor.motor_asyncio.AsyncIOMotorClient(
-    uri,
-    tls=False
-)
-
-# DATABASE
-db = client["user_auth_db"]
-
-# COLLECTIONS
-users_collection = db["users"]
-notices_collection = db["notices"]
-
-# GRIDFS
-fs = motor.motor_asyncio.AsyncIOMotorGridFSBucket(db)
-
-async def check_connection(): 
-    try: 
-        # Ping the server 
-        await client.admin.command("ping") 
-        print("✅ Database connected successfully!") 
-    except Exception as e: 
-        print("❌ Database connection failed:", e)
-    # Print the users collection reference 
-    print("Users collection object:", users_collection)
-  
 
 app = FastAPI()
 
@@ -205,6 +173,19 @@ async def simulate(
             "message": "Please upload only valid .xlsx Time Table file.",
             "execution_id": None
         }
+
+    matching_exec_id = [
+        key
+        for key, value in job_registry.items()
+        if value.get("line_no") == "1" and value.get("status") == "running"
+    ]
+
+    if matching_exec_id:
+        return {
+            "message": "A Line 1 time table is already running, please upload new after its completion.",
+            "execution_id": ""
+        }
+    
     
     # Just for testing, print the incoming data
     print(f"execution_id={execution_id}")
@@ -715,7 +696,7 @@ async def simulateL5(
 
 @protected_router.get("/notices")
 async def get_notices():
-    notices = await notices_collection.find().sort("timestamp", -1).to_list(50)
+    notices = await notices_collection.find().sort("timestamp", -1).to_list(20)
     for n in notices:
         n["_id"] = str(n["_id"])
     return notices
@@ -795,23 +776,23 @@ def cancel_simulation(execution_id: str):
         os.kill(process.pid, signal.SIGTERM)
 
         # ✅ Correct update_status usage
-        update_status(
+        asyncio.run(update_status(
             execution_id,
             "Process Cancelled",   # step_name
             "cancelled",           # status
             "User requested cancellation"  # message (optional)
-        )
+        ))
 
         job["status"] = "cancelled"
         return {"status": "cancelled", "message": "Simulation cancelled."}
 
     except Exception as e:
-        update_status(
+        asyncio.run(update_status(
             execution_id,
             "Cancel Failed",
             "error",
             str(e)
-        )
+        ))
         raise HTTPException(status_code=500, detail=f"Failed to cancel process: {e}")
     
 @protected_router.get("/files/{file_id}")

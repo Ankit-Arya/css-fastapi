@@ -6,14 +6,14 @@ import sys
 import time
 import sys
 import json
-from helpers import update_status
 import shutil
-
 from dotenv import load_dotenv
-
+import asyncio
 load_dotenv()
+from helpers import update_status
 
-def main():
+
+async def main():
     try:
         # --------------------------------------------- PARSE Command Line Input -----------------------------------------------
 
@@ -50,10 +50,10 @@ def main():
         
         #1--------------------------------------------------------------------------------------------------------------
         #send_progress_json(line_no, progress)
-        update_status(member_id, f"Save your UID for future ref - {member_id}","WIP")
+        await update_status(member_id, f"Save your UID for future ref - {member_id}","WIP")
         time.sleep(2)
-        update_status(member_id, "STAGE 1 of 4 in progress","WIP")
-        update_status(member_id, "Pre-Processing Time Table","WIP")
+        await update_status(member_id, "STAGE 1 of 4 in progress","WIP")
+        await update_status(member_id, "Pre-Processing Time Table","WIP")
         try:
             if line_no == '7':
                 try:
@@ -76,10 +76,10 @@ def main():
             print("There is some error in Initial Time Table reading process. Please contact SCS Administrator.")
             step_name = "Pre-Processing Time Table"
             message = "Error in Initial Time Table reading process."
-            update_status(member_id, step_name, "error", message)
+            await update_status(member_id, step_name, "error", message)
             sys.exit(1)
 
-        update_status(member_id, "Pre=Processing and analysis complete", "completed")
+        await update_status(member_id, "Pre-Processing and analysis complete", "completed")
 
         #2--------------------------------------------------------------------------------------------------------------
         if line_no == '6':
@@ -120,7 +120,7 @@ def main():
             print("There is some error in Loops Formation. Please contact SCS Administrator.")
             step_name = "Jurisdiction Extraction"
             message = "Error in Jurisdiction Extraction process."
-            update_status(member_id, step_name, "error", message)
+            await update_status(member_id, step_name, "error", message)
             sys.exit(1)
 
         # Capture the three lists from the stdout of jurisdiction_extraction.py
@@ -134,7 +134,7 @@ def main():
             print("Expected at least 3 lines of output from jurisdiction_extraction.py")
             step_name = "Jurisdiction Extraction"
             message = "Insufficient output from Jurisdiction Extraction process."
-            update_status(member_id, step_name, "error", message)
+            await update_status(member_id, step_name, "error", message)
             sys.exit(1)
 
 
@@ -146,7 +146,7 @@ def main():
 
 
         #--------------------------------------------------------------------------------------------------------------
-        update_status(member_id, "Initial Services are being checked","WIP")
+        await update_status(member_id, "Initial Services are being checked","WIP")
 
         try:
             result = subprocess.run([sys.executable, f"CheckInitialServices.py", member_id, line_no], check= True, capture_output=True, text=True)
@@ -164,23 +164,23 @@ def main():
             print("There is some error in Initial Services Check. Please contact SCS Administrator.")
             step_name = "Initial Services Check"
             message = "Error in Initial Services Check process."
-            update_status(member_id, step_name, "error", message)
+            await update_status(member_id, step_name, "error", message)
             sys.exit(1)
 
         if int(cc1_mismatch) + int(cc2_mismatch) != 0 or int(sameTrainTimeConflicts) + int(timeConflicts) + int(stationConflicts) + int(ind_stb_Conflicts) != 0:
             print("Initial Services check failed. Please resolve the issues and try again.")
             step_name = "Initial Services Check"
             message = f"CC1 Mismatches: {cc1_mismatch}, CC2 Mismatches: {cc2_mismatch}, Same Train Time Conflicts: {sameTrainTimeConflicts}, Time Conflicts: {timeConflicts}, Station Conflicts: {stationConflicts}, Ind STB Conflicts: {ind_stb_Conflicts}"
-            update_status(member_id, step_name, "error", message)
+            await update_status(member_id, step_name, "error", message)
             sys.exit(1)
         juris_conflict = int(abs(cc1_mismatch))
         print(f"Jurisdiction Conflicts: {juris_conflict}")
 
-        update_status(member_id, f"Initial Services check completed and found ok", "completed")
-        update_status(member_id, f"STAGE 1 complete", "completed")
+        await update_status(member_id, f"Initial Services check completed and found ok", "completed")
+        await update_status(member_id, f"STAGE 1 complete", "completed")
 
         #3--------------------------------------------------------------------------------------------------------------
-        update_status(member_id, "Creating duty loops with reversal parameters", "WIP")
+        await update_status(member_id, "Creating duty loops with reversal parameters", "WIP")
         try:
             print(f"Running loops formation script for line {line_no} with member_id {member_id}")
             if line_no == '7':
@@ -198,10 +198,10 @@ def main():
             print("There is some error in Loops Formation. Please contact SCS Administrator.")
             step_name = "Loops Formation"
             message = "Error in Loops Formation process."
-            update_status(member_id, step_name, "error", message)
+            await update_status(member_id, step_name, "error", message)
             sys.exit(1)
 
-        update_status(member_id, f"STAGE 2 complete", "completed")
+        await update_status(member_id, f"STAGE 2 complete", "completed")
 
         #4--------------------------------------------------------------------------------------------------------------
 
@@ -211,7 +211,7 @@ def main():
         bnb_error_path = f"{cwd}/{new_location}/USEFUL OUTPUT_{member_id}/logfiles/missingServices.csv"
         os.makedirs(os.path.dirname(log_path), exist_ok=True)
         if juris_conflict == 0:
-            update_status(member_id, "Creating duty dataset to be optimized - This might take some time", "WIP")
+            await update_status(member_id, "Creating duty dataset to be optimized - This might take some time", "WIP")
             try:
                 print(f"Making duty pool for line {line_no} with member_id {member_id} and jurisdiction conflict {juris_conflict}")
                 cmd = [
@@ -238,12 +238,12 @@ def main():
                 print("There is some error in Duty Pool Generation. Please contact SCS Administrator.")
                 step_name = "Duty Pool Generation"
                 message = "Error in Duty Pool Generation process."
-                update_status(member_id, step_name, "error", message)
+                await update_status(member_id, step_name, "error", message)
                 print(str(e))
                 sys.exit(1)
             try:
                 subprocess.run([sys.executable, "MergeTempOutputFiles.py", member_id, line_no], check=True)
-                update_status(member_id, f"Dataset Generation successfull", "completed")
+                await update_status(member_id, f"Dataset Generation successfull", "completed")
             except subprocess.CalledProcessError as e:
                 print("STDOUT:", e.stdout)
                 print("STDERR:", e.stderr)
@@ -251,12 +251,12 @@ def main():
                 print("There is some error in Merging Temp Output Files. Please contact SCS Administrator.")
                 step_name = "Merging Temp Output Files"
                 message = "Error in Merging Temp Output Files process."
-                update_status(member_id, step_name, "error", message)
+                await update_status(member_id, step_name, "error", message)
                 sys.exit(1)
             
             try:
                 print(f"Starting optimization for line {line_no} with member_id {member_id} and jurisdiction conflict {juris_conflict}")
-                update_status(member_id, f"Starting Optimization Process - This will take time - Sit tight", "WIP")
+                await update_status(member_id, f"Starting Optimization Process - This will take time - Sit tight", "WIP")
                 
                 cmd = [
                     sys.executable,
@@ -281,7 +281,7 @@ def main():
                 print("There is some error in Mathematical Model. Please contact SCS Administrator.")
                 step_name = "Mathematical Model"
                 message = "Error in Mathematical Model process."
-                update_status(member_id, step_name, "error", message)
+                await update_status(member_id, step_name, "error", message)
                 sys.exit(1)
             if not os.path.exists(solution_path) and (line_no == '7' or line_no == '7N' or line_no == '34') and not os.path.exists(bnb_error_path):
                 for juris_con in range(1,6):
@@ -315,7 +315,7 @@ def main():
                             print("There is some error in Duty Pool Generation. Please contact SCS Administrator.")
                             step_name = "Duty Pool Generation"
                             message = "Error in Duty Pool Generation process."
-                            update_status(member_id, step_name, "error", message)
+                            await update_status(member_id, step_name, "error", message)
                             sys.exit(1)
                         try:
                             subprocess.run([sys.executable, "MergeTempOutputFiles.py", member_id, line_no], check=True)
@@ -326,7 +326,7 @@ def main():
                             print("There is some error in Merging Temp Output Files. Please contact SCS Administrator.")
                             step_name = "Merging Temp Output Files"
                             message = "Error in Merging Temp Output Files process."
-                            update_status(member_id, step_name, "error", message)
+                            await update_status(member_id, step_name, "error", message)
                             sys.exit(1)
 
                     try:
@@ -355,7 +355,7 @@ def main():
                         print("There is some error in Mathematical Model. Please contact SCS Administrator.")
                         step_name = "Mathematical Model"
                         message = "Error in Mathematical Model process."
-                        update_status(member_id, step_name, "error", message)
+                        await update_status(member_id, step_name, "error", message)
                         sys.exit(1)
                     
                     if os.path.exists(solution_path):
@@ -368,7 +368,7 @@ def main():
                         print(f"No solution found with jurisdiction conflict {juris_con}. Retrying...")
 
         else:
-            update_status(member_id, "Creating duty dataset to be optimized - This might take some time", "WIP")
+            await update_status(member_id, "Creating duty dataset to be optimized - This might take some time", "WIP")
             try:
                 print(f"Making duty pool for line {line_no} with member_id {member_id} and jurisdiction conflict {juris_conflict} with cross jurisdiction duties")
                 cmd = [
@@ -395,12 +395,12 @@ def main():
                 print("There is some error in Duty Pool Generation. Please contact SCS Administrator.")
                 step_name = "Duty Pool Generation"
                 message = "Error in Duty Pool Generation process."
-                update_status(member_id, step_name, "error", message)
+                await update_status(member_id, step_name, "error", message)
                 print(str(e))
                 sys.exit(1)
             try:
                 subprocess.run([sys.executable, "MergeTempOutputFiles.py", member_id,line_no], check=True)
-                update_status(member_id, f"Dataset Generation successfull", "completed")
+                await update_status(member_id, f"Dataset Generation successfull", "completed")
             except subprocess.CalledProcessError as e:
                 print("STDOUT:", e.stdout)
                 print("STDERR:", e.stderr)
@@ -408,11 +408,11 @@ def main():
                 print("There is some error in Merging Temp Output Files. Please contact SCS Administrator.")
                 step_name = "Merging Temp Output Files"
                 message = "Error in Merging Temp Output Files process."
-                update_status(member_id, step_name, "error", message)
+                await update_status(member_id, step_name, "error", message)
                 sys.exit(1)
-            update_status(member_id, f"Dataset Generation successfull", "completed")
+            await update_status(member_id, f"Dataset Generation successfull", "completed")
             time.sleep(2)
-            update_status(member_id, f"Starting Optimization Process - This will take time - Sit tight", "WIP")
+            await update_status(member_id, f"Starting Optimization Process - This will take time - Sit tight", "WIP")
             for juris_con in range(1,6):
                 try:
                     if juris_con == 1:
@@ -444,7 +444,7 @@ def main():
                     print("There is some error in Mathematical Model. Please contact SCS Administrator.")
                     step_name = "Mathematical Model"
                     message = "Error in Mathematical Model process."
-                    update_status(member_id, step_name, "error", message)
+                    await update_status(member_id, step_name, "error", message)
                     sys.exit(1)
                 
                 if os.path.exists(solution_path):
@@ -461,12 +461,12 @@ def main():
 
         if not os.path.exists(solution_path):
             print("No solution found. Exiting...")
-            update_status(member_id, f"Solution not found. Try with different parameters.", "Exit")
+            await update_status(member_id, f"Solution not found. Try with different parameters.", "Exit")
             sys.exit(1)
-        update_status(member_id, f"Success ! Optimization Complete", "completed")
+        await update_status(member_id, f"Success ! Optimization Complete", "completed")
         #7--------------------------------------------------------------------------------------------------------------
         time.sleep(2)
-        update_status(member_id, f"Creating Trip Chart Format", "WIP")
+        await update_status(member_id, f"Creating Trip Chart Format", "WIP")
         try:
             subprocess.run([sys.executable, "solToRoster.py", member_id, line_no, json.dumps(data), SOP_PARAMETERS["short_break"]], check=True)
             #update_progress(10)
@@ -479,15 +479,15 @@ def main():
             print("There is some error in Solution to Roster conversion. Please contact SCS Administrator.")
             step_name = "Solution to Roster Conversion"
             message = "Error in Solution to Roster conversion process."
-            update_status(member_id, step_name, "error", message)
+            await update_status(member_id, step_name, "error", message)
             sys.exit(1)
-        update_status(member_id, f"Trip Chart Formatting completed", "completed")
-        update_status(member_id, "STAGE 4 Complete", "completed")
+        await update_status(member_id, f"Trip Chart Formatting completed", "completed")
+        await update_status(member_id, "STAGE 4 Complete", "completed")
 
     except Exception as e:
-        update_status(member_id, "Pipeline Broke--", "error", str(e))
+        await update_status(member_id, "Pipeline Broke--", "error", str(e))
 
 
 if __name__ == "__main__":
     print('INSIDE SCS 1.0 RUNNER')
-    main()
+    asyncio.run(main())
