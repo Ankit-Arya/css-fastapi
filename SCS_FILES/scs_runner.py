@@ -10,7 +10,7 @@ import shutil
 from dotenv import load_dotenv
 import asyncio
 load_dotenv()
-from helpers import update_status
+from helpers_scs import update_status
 
 
 async def main():

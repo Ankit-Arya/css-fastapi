@@ -20,7 +20,6 @@ from bson import ObjectId
 from fastapi.security import OAuth2PasswordBearer
 from jose import jwt, JWTError
 from dotenv import load_dotenv
-import asyncio
 
 load_dotenv()  # Load environment variables from .env file
 
@@ -757,7 +756,7 @@ def download_file(execution_id: str):
 
 
 @protected_router.delete("/cancel/{execution_id}")
-def cancel_simulation(execution_id: str):
+async def cancel_simulation(execution_id: str):
     job = job_registry.get(execution_id)
     if not job:
         raise HTTPException(
@@ -776,23 +775,23 @@ def cancel_simulation(execution_id: str):
         os.kill(process.pid, signal.SIGTERM)
 
         # ✅ Correct update_status usage
-        asyncio.run(update_status(
+        await update_status(
             execution_id,
             "Process Cancelled",   # step_name
             "cancelled",           # status
             "User requested cancellation"  # message (optional)
-        ))
+        )
 
         job["status"] = "cancelled"
         return {"status": "cancelled", "message": "Simulation cancelled."}
 
     except Exception as e:
-        asyncio.run(update_status(
+        await update_status(
             execution_id,
             "Cancel Failed",
             "error",
             str(e)
-        ))
+        )
         raise HTTPException(status_code=500, detail=f"Failed to cancel process: {e}")
     
 @protected_router.get("/files/{file_id}")
