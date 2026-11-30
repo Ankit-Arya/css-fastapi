@@ -50,33 +50,91 @@ async def main():
         
         #1--------------------------------------------------------------------------------------------------------------
         #send_progress_json(line_no, progress)
-        await update_status(member_id, f"Save your UID for future ref - {member_id}","WIP")
+        await update_status(member_id, f"Save your UID for future ref - {member_id}","RUNNING")
         time.sleep(2)
-        await update_status(member_id, "STAGE 1 of 4 in progress","WIP")
-        await update_status(member_id, "Pre-Processing Time Table","WIP")
+        await update_status(member_id, "STAGE 1 of 4 in progress","RUNNING")
+        await update_status(member_id, "Pre-Processing Time Table","RUNNING")
         try:
             if line_no == '7':
                 try:
-                    subprocess.run([sys.executable, f"initial_timetable_read_1_circular_line{line_no}.py", member_id, excel_file], check=True)
-                    subprocess.run([sys.executable, f"initial_timetable_read_2_circular_line{line_no}.py", member_id, excel_file], check=True)
-                    subprocess.run([sys.executable, f"initial_timetable_read_3_circular_line{line_no}.py", member_id], check=True)
-                    print("Processing the Time Table with Circular Line7")
+                    subprocess.run(
+                        [sys.executable, f"initial_timetable_read_1_circular_line{line_no}.py", member_id, excel_file],
+                        check=True,
+                        capture_output=True,
+                        text=True
+                    )
+
+                    subprocess.run(
+                        [sys.executable, f"initial_timetable_read_2_circular_line{line_no}.py", member_id, excel_file],
+                        check=True,
+                        capture_output=True,
+                        text=True
+                    )
+
+                    subprocess.run(
+                        [sys.executable, f"initial_timetable_read_3_circular_line{line_no}.py", member_id],
+                        check=True,
+                        capture_output=True,
+                        text=True
+                    )
+
+                    print("Processing the Time Table with Circular Line7", flush=True)
+
                 except subprocess.CalledProcessError as e:
+
+                    print("\n========== CIRCULAR LINE 7 ERROR ==========", flush=True)
+                    print("Command:", e.cmd, flush=True)
+                    print("Return Code:", e.returncode, flush=True)
+                    print("STDOUT:", e.stdout, flush=True)
+                    print("STDERR:", e.stderr, flush=True)
+                    print("============================================", flush=True)
+
                     shutil.rmtree(f"{new_location}")
+
                     line_no = '7N'
                     new_location = f"ALL_USER_TT/LINE{line_no}_{member_id}"
-                    os.makedirs(f"{new_location}/USEFUL OUTPUT_{member_id}/logfiles", exist_ok=True)
-                    print("Processing the Time Table with Normal Line7")
-                    subprocess.run([sys.executable, f"initial_timetable_read_line{line_no}.py", member_id, excel_file], check=True)
+
+                    os.makedirs(
+                        f"{new_location}/USEFUL OUTPUT_{member_id}/logfiles",
+                        exist_ok=True
+                    )
+
+                    print("Processing the Time Table with Normal Line7", flush=True)
+
+                    subprocess.run(
+                        [sys.executable, f"initial_timetable_read_line{line_no}.py", member_id, excel_file],
+                        check=True,
+                        capture_output=True,
+                        text=True
+                    )
+
             else:
-                subprocess.run([sys.executable, f"initial_timetable_read_line{line_no}.py", member_id, excel_file], check=True)
+                subprocess.run(
+                    [sys.executable, f"initial_timetable_read_line{line_no}.py", member_id, excel_file],
+                    check=True,
+                    capture_output=True,
+                    text=True
+                )
+
         except subprocess.CalledProcessError as e:
-            print("STDOUT:", e.stdout)
-            print("STDERR:", e.stderr)
-            print("There is some error in Initial Time Table reading process. Please contact SCS Administrator.")
+
+            print("\n========== INITIAL TIMETABLE READING ERROR ==========", flush=True)
+            print("Command:", e.cmd, flush=True)
+            print("Return Code:", e.returncode, flush=True)
+            print("STDOUT:", e.stdout, flush=True)
+            print("STDERR:", e.stderr, flush=True)
+            print("=====================================================", flush=True)
+
+            print(
+                "There is some error in Initial Time Table reading process. Please contact SCS Administrator.",
+                flush=True
+            )
+
             step_name = "Pre-Processing Time Table"
             message = "Error in Initial Time Table reading process."
+
             await update_status(member_id, step_name, "error", message)
+
             sys.exit(1)
 
         await update_status(member_id, "Pre-Processing and analysis complete", "completed")
@@ -111,16 +169,40 @@ async def main():
 
         data = { "crew_control" : crew_control, "depots" : depots}
         try:
-            result = subprocess.run([sys.executable, "jurisdiction_extraction.py", member_id, line_no , json.dumps(data)], check=True, capture_output=True, text=True)
-            # print("Output:", result.stdout)
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    "jurisdiction_extraction.py",
+                    member_id,
+                    line_no,
+                    json.dumps(data)
+                ],
+                check=True,
+                capture_output=True,
+                text=True
+            )
+
+            print("Jurisdiction Extraction completed successfully!", flush=True)
+
         except subprocess.CalledProcessError as e:
-            print("STDOUT:", e.stdout)
-            print("STDERR:", e.stderr)
-            print("Return Code:", e.returncode)
-            print("There is some error in Loops Formation. Please contact SCS Administrator.")
+
+            print("\n========== JURISDICTION EXTRACTION ERROR ==========", flush=True)
+            print("Command:", e.cmd, flush=True)
+            print("Return Code:", e.returncode, flush=True)
+            print("STDOUT:", e.stdout, flush=True)
+            print("STDERR:", e.stderr, flush=True)
+            print("===================================================", flush=True)
+
+            print(
+                "There is some error in Jurisdiction Extraction. Please contact SCS Administrator.",
+                flush=True
+            )
+
             step_name = "Jurisdiction Extraction"
             message = "Error in Jurisdiction Extraction process."
+
             await update_status(member_id, step_name, "error", message)
+
             sys.exit(1)
 
         # Capture the three lists from the stdout of jurisdiction_extraction.py
@@ -146,7 +228,7 @@ async def main():
 
 
         #--------------------------------------------------------------------------------------------------------------
-        await update_status(member_id, "Initial Services are being checked","WIP")
+        await update_status(member_id, "Initial Services are being checked","RUNNING")
 
         try:
             result = subprocess.run([sys.executable, f"CheckInitialServices.py", member_id, line_no], check= True, capture_output=True, text=True)
@@ -180,25 +262,77 @@ async def main():
         await update_status(member_id, f"STAGE 1 complete", "completed")
 
         #3--------------------------------------------------------------------------------------------------------------
-        await update_status(member_id, "Creating duty loops with reversal parameters", "WIP")
+        await update_status(member_id, "Creating duty loops with reversal parameters", "RUNNING")
         try:
-            print(f"Running loops formation script for line {line_no} with member_id {member_id}")
+            print(
+                f"Running loops formation script for line {line_no} with member_id {member_id}",
+                flush=True
+            )
+
             if line_no == '7':
-                data1 = { "svvrRakes" : svvrRakes}
-                subprocess.run([sys.executable, f"loops_formation_circular_line{line_no}.py", member_id, json.dumps(data1)], check=True)
+                data1 = {"svvrRakes": svvrRakes}
+
+                result = subprocess.run(
+                    [
+                        sys.executable,
+                        f"loops_formation_circular_line{line_no}.py",
+                        member_id,
+                        json.dumps(data1)
+                    ],
+                    check=True,
+                    capture_output=True,
+                    text=True
+                )
+
             elif line_no == '7N':
-                data1 = { "svvrRakes" : svvrRakes}
-                subprocess.run([sys.executable, f"loops_formation_line{line_no}.py", member_id, json.dumps(data1)], check=True)
+                data1 = {"svvrRakes": svvrRakes}
+
+                result = subprocess.run(
+                    [
+                        sys.executable,
+                        f"loops_formation_line{line_no}.py",
+                        member_id,
+                        json.dumps(data1)
+                    ],
+                    check=True,
+                    capture_output=True,
+                    text=True
+                )
+
             else:
-                subprocess.run([sys.executable, f"loops_formation_line{line_no}.py", member_id, stepping_back_raw], check=True)
+                result = subprocess.run(
+                    [
+                        sys.executable,
+                        f"loops_formation_line{line_no}.py",
+                        member_id,
+                        stepping_back_raw
+                    ],
+                    check=True,
+                    capture_output=True,
+                    text=True
+                )
+
+            print("Loops Formation completed successfully!", flush=True)
+
         except subprocess.CalledProcessError as e:
-            print("STDOUT:", e.stdout)
-            print("STDERR:", e.stderr)
-            print("Return Code:", e.returncode)
-            print("There is some error in Loops Formation. Please contact SCS Administrator.")
+
+            print("\n========== LOOPS FORMATION ERROR ==========", flush=True)
+            print("Command:", e.cmd, flush=True)
+            print("Return Code:", e.returncode, flush=True)
+            print("STDOUT:", e.stdout, flush=True)
+            print("STDERR:", e.stderr, flush=True)
+            print("============================================", flush=True)
+
+            print(
+                "There is some error in Loops Formation. Please contact SCS Administrator.",
+                flush=True
+            )
+
             step_name = "Loops Formation"
             message = "Error in Loops Formation process."
+
             await update_status(member_id, step_name, "error", message)
+
             sys.exit(1)
 
         await update_status(member_id, f"STAGE 2 complete", "completed")
@@ -211,7 +345,7 @@ async def main():
         bnb_error_path = f"{cwd}/{new_location}/USEFUL OUTPUT_{member_id}/logfiles/missingServices.csv"
         os.makedirs(os.path.dirname(log_path), exist_ok=True)
         if juris_conflict == 0:
-            await update_status(member_id, "Creating duty dataset to be optimized - This might take some time", "WIP")
+            await update_status(member_id, "Creating duty dataset to be optimized - This might take some time", "RUNNING")
             try:
                 print(f"Making duty pool for line {line_no} with member_id {member_id} and jurisdiction conflict {juris_conflict}")
                 cmd = [
@@ -242,21 +376,45 @@ async def main():
                 print(str(e))
                 sys.exit(1)
             try:
-                subprocess.run([sys.executable, "MergeTempOutputFiles.py", member_id, line_no], check=True)
-                await update_status(member_id, f"Dataset Generation successfull", "completed")
+                result = subprocess.run(
+                    [sys.executable, "MergeTempOutputFiles.py", member_id, line_no],
+                    check=True,
+                    capture_output=True,
+                    text=True
+                )
+
+                print("MergeTempOutputFiles.py executed successfully!", flush=True)
+
+                await update_status(
+                    member_id,
+                    "Dataset Generation successful",
+                    "completed"
+                )
+
             except subprocess.CalledProcessError as e:
-                print("STDOUT:", e.stdout)
-                print("STDERR:", e.stderr)
-                print("Return Code:", e.returncode)
-                print("There is some error in Merging Temp Output Files. Please contact SCS Administrator.")
+
+                print("\n========== MERGE PROCESS ERROR ==========", flush=True)
+                print("Command:", e.cmd, flush=True)
+                print("Return Code:", e.returncode, flush=True)
+                print("STDOUT:", e.stdout, flush=True)
+                print("STDERR:", e.stderr, flush=True)
+                print("==========================================", flush=True)
+
+                print(
+                    "There is some error in Merging Temp Output Files. Please contact SCS Administrator.",
+                    flush=True
+                )
+
                 step_name = "Merging Temp Output Files"
                 message = "Error in Merging Temp Output Files process."
+
                 await update_status(member_id, step_name, "error", message)
+
                 sys.exit(1)
             
             try:
                 print(f"Starting optimization for line {line_no} with member_id {member_id} and jurisdiction conflict {juris_conflict}")
-                await update_status(member_id, f"Starting Optimization Process - This will take time - Sit tight", "WIP")
+                await update_status(member_id, f"Starting Optimization Process - This will take time - Sit tight", "RUNNING")
                 
                 cmd = [
                     sys.executable,
@@ -318,15 +476,34 @@ async def main():
                             await update_status(member_id, step_name, "error", message)
                             sys.exit(1)
                         try:
-                            subprocess.run([sys.executable, "MergeTempOutputFiles.py", member_id, line_no], check=True)
+                            result = subprocess.run(
+                                [sys.executable, "MergeTempOutputFiles.py", member_id, line_no],
+                                check=True,
+                                capture_output=True,
+                                text=True
+                            )
+
+                            print("MergeTempOutputFiles.py executed successfully!", flush=True)
+
                         except subprocess.CalledProcessError as e:
-                            print("STDOUT:", e.stdout)
-                            print("STDERR:", e.stderr)
-                            print("Return Code:", e.returncode)
-                            print("There is some error in Merging Temp Output Files. Please contact SCS Administrator.")
+
+                            print("\n========== MERGE PROCESS ERROR ==========", flush=True)
+                            print("Command:", e.cmd, flush=True)
+                            print("Return Code:", e.returncode, flush=True)
+                            print("STDOUT:", e.stdout, flush=True)
+                            print("STDERR:", e.stderr, flush=True)
+                            print("==========================================", flush=True)
+
+                            print(
+                                "There is some error in Merging Temp Output Files. Please contact SCS Administrator.",
+                                flush=True
+                            )
+
                             step_name = "Merging Temp Output Files"
                             message = "Error in Merging Temp Output Files process."
+
                             await update_status(member_id, step_name, "error", message)
+
                             sys.exit(1)
 
                     try:
@@ -368,7 +545,7 @@ async def main():
                         print(f"No solution found with jurisdiction conflict {juris_con}. Retrying...")
 
         else:
-            await update_status(member_id, "Creating duty dataset to be optimized - This might take some time", "WIP")
+            await update_status(member_id, "Creating duty dataset to be optimized - This might take some time", "RUNNING")
             try:
                 print(f"Making duty pool for line {line_no} with member_id {member_id} and jurisdiction conflict {juris_conflict} with cross jurisdiction duties")
                 cmd = [
@@ -399,20 +576,44 @@ async def main():
                 print(str(e))
                 sys.exit(1)
             try:
-                subprocess.run([sys.executable, "MergeTempOutputFiles.py", member_id,line_no], check=True)
-                await update_status(member_id, f"Dataset Generation successfull", "completed")
+                result = subprocess.run(
+                    [sys.executable, "MergeTempOutputFiles.py", member_id, line_no],
+                    check=True,
+                    capture_output=True,
+                    text=True
+                )
+
+                print("Merge Temp Output Files executed successfully!", flush=True)
+
+                await update_status(
+                    member_id,
+                    "Dataset Generation successful",
+                    "completed"
+                )
+
             except subprocess.CalledProcessError as e:
-                print("STDOUT:", e.stdout)
-                print("STDERR:", e.stderr)
-                print("Return Code:", e.returncode)
-                print("There is some error in Merging Temp Output Files. Please contact SCS Administrator.")
+
+                print("\n========== MERGE PROCESS ERROR ==========", flush=True)
+                print("Command:", e.cmd, flush=True)
+                print("Return Code:", e.returncode, flush=True)
+                print("STDOUT:", e.stdout, flush=True)
+                print("STDERR:", e.stderr, flush=True)
+                print("==========================================", flush=True)
+
+                print(
+                    "There is some error in Merging Temp Output Files. Please contact SCS Administrator.",
+                    flush=True
+                )
+
                 step_name = "Merging Temp Output Files"
                 message = "Error in Merging Temp Output Files process."
+
                 await update_status(member_id, step_name, "error", message)
+
                 sys.exit(1)
             await update_status(member_id, f"Dataset Generation successfull", "completed")
             time.sleep(2)
-            await update_status(member_id, f"Starting Optimization Process - This will take time - Sit tight", "WIP")
+            await update_status(member_id, f"Starting Optimization Process - This will take time - Sit tight", "RUNNING")
             for juris_con in range(1,6):
                 try:
                     if juris_con == 1:
@@ -466,20 +667,38 @@ async def main():
         await update_status(member_id, f"Success ! Optimization Complete", "completed")
         #7--------------------------------------------------------------------------------------------------------------
         time.sleep(2)
-        await update_status(member_id, f"Creating Trip Chart Format", "WIP")
+        await update_status(member_id, f"Creating Trip Chart Format", "RUNNING")
         try:
-            subprocess.run([sys.executable, "solToRoster.py", member_id, line_no, json.dumps(data), SOP_PARAMETERS["short_break"]], check=True)
-            #update_progress(10)
-            #send_progress_json(line_no, progress)
-            print("All scripts executed successfully!")
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    "solToRoster.py",
+                    member_id,
+                    line_no,
+                    json.dumps(data),
+                    str(SOP_PARAMETERS["short_break"])
+                ],
+                check=True,
+                capture_output=True,
+                text=True
+            )
+
+            print("All scripts executed successfully!", flush=True)
+
         except subprocess.CalledProcessError as e:
-            print("STDOUT:", e.stdout)
-            print("STDERR:", e.stderr)
-            print("Return Code:", e.returncode)
-            print("There is some error in Solution to Roster conversion. Please contact SCS Administrator.")
+
+            print("\n========== SUBPROCESS ERROR ==========", flush=True)
+            print("Command:", e.cmd, flush=True)
+            print("Return Code:", e.returncode, flush=True)
+            print("STDOUT:", e.stdout, flush=True)
+            print("STDERR:", e.stderr, flush=True)
+            print("======================================", flush=True)
+
             step_name = "Solution to Roster Conversion"
             message = "Error in Solution to Roster conversion process."
+
             await update_status(member_id, step_name, "error", message)
+
             sys.exit(1)
         await update_status(member_id, f"Trip Chart Formatting completed", "completed")
         await update_status(member_id, "STAGE 4 Complete", "completed")
