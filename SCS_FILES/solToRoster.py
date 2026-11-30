@@ -5,6 +5,8 @@ import sys
 import os
 from concurrent.futures import ProcessPoolExecutor
 import shutil
+import zipfile
+import io
 
 
 # --------------------------------------------- PARSE Command Line Input -----------------------------------------------
@@ -401,6 +403,63 @@ printRoster(dutiesDict, f"{outputLocation}RosterDMRC_{member_id}.csv")
 
 print("Generating Train Loop verification file...")
 verification(dutiesDict, f"{outputLocation}TrainLoopVerification_{member_id}.csv")
+
+parent_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
+# OUTPUT_FILE_ROSTER = os.path.join(parent_dir, f'temp_files/ROSTER_TRIPS_{member_id}.xlsx')
+# OUTPUT_FILE_SUMMARY = os.path.join(parent_dir, f'temp_files/ROSTER_SUMMARY_{member_id}.xlsx')
+# OUTPUT_FILE_VERIFY = os.path.join(parent_dir, f'temp_files/TRAIN_LOOP_{member_id}.xlsx')
+# roster_csv = pd.read_csv(f"{outputLocation}RosterDMRC_{member_id}.csv")
+# roster_csv.to_excel(OUTPUT_FILE_ROSTER, index=False)
+# summary_csv = pd.read_csv(f"{outputLocation}RosterSummary_{member_id}.csv")
+# summary_csv.to_excel(OUTPUT_FILE_SUMMARY, index=False)
+# verify_csv = pd.read_csv(f"{outputLocation}TrainLoopVerification_{member_id}.csv")
+# verify_csv.to_excel(OUTPUT_FILE_VERIFY, index=False)
+
+# Create ZIP file in the same folder
+ZIP_FILE = os.path.join(
+    parent_dir,
+    f'temp_files/TRIP_CHART_FILES_{member_id}.zip'
+)
+
+with zipfile.ZipFile(ZIP_FILE, 'w', zipfile.ZIP_DEFLATED) as zipf:
+
+    # Roster
+    roster_csv = pd.read_csv(
+        f"{outputLocation}RosterDMRC_{member_id}.csv"
+    )
+    excel_buffer = io.BytesIO()
+    roster_csv.to_excel(excel_buffer, index=False, engine='openpyxl')
+
+    zipf.writestr(
+        f'ROSTER_TRIPS_{member_id}.xlsx',
+        excel_buffer.getvalue()
+    )
+
+    # Summary
+    summary_csv = pd.read_csv(
+        f"{outputLocation}RosterSummary_{member_id}.csv"
+    )
+    excel_buffer = io.BytesIO()
+    summary_csv.to_excel(excel_buffer, index=False, engine='openpyxl')
+
+    zipf.writestr(
+        f'ROSTER_SUMMARY_{member_id}.xlsx',
+        excel_buffer.getvalue()
+    )
+
+    # Verification
+    verify_csv = pd.read_csv(
+        f"{outputLocation}TrainLoopVerification_{member_id}.csv"
+    )
+    excel_buffer = io.BytesIO()
+    verify_csv.to_excel(excel_buffer, index=False, engine='openpyxl')
+
+    zipf.writestr(
+        f'TRAIN_LOOP_{member_id}.xlsx',
+        excel_buffer.getvalue()
+    )
+
+print(f"ZIP created: {ZIP_FILE}")
 
 
 

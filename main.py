@@ -20,6 +20,7 @@ from bson import ObjectId
 from fastapi.security import OAuth2PasswordBearer
 from jose import jwt, JWTError
 from dotenv import load_dotenv
+import mimetypes
 
 load_dotenv()  # Load environment variables from .env file
 
@@ -731,28 +732,30 @@ def download_file(execution_id: str):
     base_dir = os.path.dirname(os.path.abspath(__file__))
 
     # Ensure no double prefix
-    if not execution_id.startswith("trip_chart_"):
-        execution_id = f"trip_chart_{execution_id}"
+    # if not execution_id.startswith("trip_chart_"):
+    #     execution_id = f"trip_chart_{execution_id}"
 
     # Ensure proper file extension
     if execution_id.endswith(".xlsx"):
+        file_name = execution_id
+    elif execution_id.endswith(".zip"):
         file_name = execution_id
     else:
         file_name = f"{execution_id}.xlsx"
 
     file_path = os.path.join(base_dir, "temp_files", file_name)
-
+    media_type, _ = mimetypes.guess_type(file_path)
     # ✅ Only log when file is found
     if os.path.exists(file_path) and os.path.getsize(file_path) > 0:
         print(f"✅ File ready to serve: {file_name}")
         return FileResponse(
             path=file_path,
             filename=file_name,
-            media_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+            media_type = media_type or "application/octet-stream"
         )
 
     # ❌ Don't print anything for missing/empty files to reduce spam
-    raise HTTPException(status_code=404, detail="File not ready or corrupted")
+    raise HTTPException(status_code=404, detail="File not found.")
 
 
 @protected_router.delete("/cancel/{execution_id}")
