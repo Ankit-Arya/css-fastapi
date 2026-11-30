@@ -2,6 +2,7 @@ import csv
 import os
 from datetime import datetime, timedelta
 import argparse
+import shutil
 
 parser = argparse.ArgumentParser()
 parser.add_argument("member_id", type=str, help="Provide the current time.")
@@ -215,3 +216,13 @@ path = os.getcwd()
 inputFileLocation = os.path.join(path, f'{new_location}/USEFUL OUTPUT_{member_id}')
 time_diff_check = 30  # minutes
 read_csv_and_check(f"{inputFileLocation}/InitialServices.csv")
+
+parent_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
+
+source_file = os.path.join(inputFileLocation, "InitialServices_check.csv")
+destination_file = os.path.join(parent_dir, f'temp_files/InitialServices_check_{member_id}.csv')
+
+# Ensure destination folder exists
+os.makedirs(os.path.dirname(destination_file), exist_ok=True)
+
+shutil.copy2(source_file, destination_file)

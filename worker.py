@@ -15,7 +15,7 @@ from helpers import update_status
 #     stepping_back: list
 # ):
 #     try:
-#         update_status(execution_id, "Preparing simulation", "WIP")
+#         update_status(execution_id, "Preparing simulation", "RUNNING")
 
 #         # ✅ Always use absolute paths
 #         file_path = os.path.abspath(file_path)
@@ -97,7 +97,7 @@ def _monitor_process_lines(execution_id, process):
 
 def process_file(execution_id: str, file_path: str, user_id: str, user_name: str, email: str, stepping_back: List, timetable_type: str):
     try:
-        update_status(execution_id, "Preparing Execution", "WIP")
+        update_status(execution_id, "Preparing Execution", "RUNNING")
         file_path = os.path.abspath(file_path)
         script_path = os.path.abspath("simulate_runner.py")
         stepping_back_json = json.dumps(stepping_back)
@@ -122,9 +122,9 @@ def process_file(execution_id: str, file_path: str, user_id: str, user_name: str
         update_status(execution_id, str(e), "error")
         job_registry[execution_id] = {"process": None, "status": "error"}
 
-def process_fileL1(execution_id: str, file_path: str, user_id: str, user_name: str, email: str, stepping_back: List, timetable_type: str):
+async def process_fileL1(execution_id: str, file_path: str, user_id: str, user_name: str, email: str, stepping_back: List, timetable_type: str):
     try:
-        update_status(execution_id, "Preparing Execution", "WIP")
+        await update_status(execution_id, "Preparing Execution", "RUNNING")
         file_path = os.path.abspath(file_path)
         script_path = os.path.join(os.path.dirname(__file__), "SCS_FILES", "scs_runner.py")
         stepping_back_json = json.dumps(stepping_back)
@@ -147,12 +147,12 @@ def process_fileL1(execution_id: str, file_path: str, user_id: str, user_name: s
 
     except Exception as e:
         print("❌ Error in subprocess launch:", e)
-        update_status(execution_id, str(e), "error")
+        await update_status(execution_id, str(e), "error")
         job_registry[execution_id] = {"process": None, "status": "error"}
 
 def process_fileL34(execution_id: str, file_path: str, user_id: str, user_name: str, email: str, stepping_back: List, timetable_type: str):
     try:
-        update_status(execution_id, "Preparing Execution", "WIP")
+        update_status(execution_id, "Preparing Execution", "RUNNING")
         file_path = os.path.abspath(file_path)
         script_path = os.path.abspath("simulate_runnerL34.py")
         stepping_back_json = json.dumps(stepping_back)
@@ -180,7 +180,7 @@ def process_fileL34(execution_id: str, file_path: str, user_id: str, user_name: 
 
 def process_fileL342(execution_id: str, file_path: str, user_id: str, user_name: str, email: str, stepping_back: List, timetable_type: str):
     try:
-        update_status(execution_id, "Preparing Execution", "WIP")
+        update_status(execution_id, "Preparing Execution", "RUNNING")
         file_path = os.path.abspath(file_path)
         script_path = os.path.join(os.path.dirname(__file__), "SCS_FILES", "scs_runner.py")
         stepping_back_json = json.dumps(stepping_back)
@@ -210,7 +210,7 @@ def process_fileL342(execution_id: str, file_path: str, user_id: str, user_name:
 
 def process_fileL7(execution_id: str, file_path: str, user_id: str, user_name: str, email: str, stepping_back: List, timetable_type: str):
     try:
-        update_status(execution_id, "Preparing Execution", "WIP")
+        update_status(execution_id, "Preparing Execution", "RUNNING")
         file_path = os.path.abspath(file_path)
         script_path = os.path.join(os.path.dirname(__file__), "SCS_FILES", "scs_runner.py")
         stepping_back_json = json.dumps(stepping_back)
@@ -261,7 +261,7 @@ def process_fileL5(
 ):
     try:
         # --- Initial status ---
-        update_status(execution_id, "Preparing Execution", "WIP")
+        update_status(execution_id, "Preparing Execution", "RUNNING")
 
         # --- Normalize paths ---
         file_path = os.path.abspath(file_path)

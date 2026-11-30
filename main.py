@@ -809,5 +809,29 @@ async def get_file(file_id: str):
         headers={"Content-Disposition": f"attachment; filename={grid_out.filename}"}
     )
 
+@protected_router.get("/errorFile/{execution_id}")
+async def download_error_file(
+    execution_id: str,
+):
+    base_dir = os.path.dirname(os.path.abspath(__file__))
+    file_path = os.path.join(
+        base_dir,
+        "temp_files",
+        f"InitialServices_check_{execution_id}.csv"
+    )
+
+    if not os.path.isfile(file_path):
+        raise HTTPException(
+            status_code=404,
+            detail="Error file not found"
+        )
+
+    media_type, _ = mimetypes.guess_type(file_path)
+
+    return FileResponse(
+        path=file_path,
+        filename=os.path.basename(file_path),
+        media_type=media_type or "application/octet-stream"
+    )
 
 app.include_router(protected_router)
