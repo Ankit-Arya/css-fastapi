@@ -145,22 +145,37 @@ async def signup(
 
 
 @protected_router.get("/lines")
-def get_dmrc_lines():
-    return {
-        "lines": [
-            "Red Line",
-            "Yellow Line",
-            "Blue Line",
-            "Green Line",
-            "Violet Line",
-            "Orange Line (Airport Express)",
-            "Pink Line",
-            "Magenta Line",
-            "Grey Line",
-            "Aqua Line (Noida Metro)"
-        ]
-    }
+def get_dmrc_lines(curr_user: dict = Depends(get_current_user)):
+    lines = [
+        "Red", "Yellow", "Blue", "Green", "Violet",
+        "Pink", "Magenta", "Grey", "Orange",
+        "Aqua"
+    ]
+    if curr_user["email"].lower() == "css_admin@dmrc.org":
+        return lines
+    curr_line = curr_user["line_no"]
+    if curr_line == "L-1":
+        return ["Red"]
+    elif curr_line == "L-2":
+        return ["Yellow"]
+    elif curr_line == "L-34":
+        return ["Blue"]
+    elif curr_line == "L-5":
+        return ["Green"]
+    elif curr_line == "L-6":
+        return ["Violet"]
+    elif curr_line == "L-7":
+        return ["Pink"]
+    elif curr_line == "L-8":
+        return ["Magenta"]
+    elif curr_line == "L-9":
+        return ["Grey"]
+    elif curr_line == "AEL":
+        return ["Orange"]
+    elif curr_line == "Aqua":
+        return ["Aqua"]
 
+    
 
 @protected_router.post("/simulate")
 async def simulate(
@@ -235,6 +250,7 @@ async def simulate(
     notice = {
         "executionId": execution_id,
         "initiatedBy": initiated_by,
+        "line_no": "L-1",
         "timestamp": datetime.now(),
         "file_id": str(file_id),
         "file_name": file.filename,
@@ -710,11 +726,17 @@ async def simulateL5(
 async def get_notices(
     user: dict = Depends(get_current_user)
     ):
-    notices = await notices_collection.find(
-                        {"initiatedBy": user["email"]}
-                    ).sort(
-                        "timestamp", -1
-                    ).to_list(20)
+
+    if user["email"].lower() == "css_admin@dmrc.org":
+        notices = await notices_collection.find().sort(
+                "timestamp", -1
+            ).to_list(20)
+    else:
+        notices = await notices_collection.find(
+                            {"initiatedBy": user["email"]}
+                        ).sort(
+                            "timestamp", -1
+                        ).to_list(20)
     for n in notices:
         n["_id"] = str(n["_id"])
     return notices
@@ -812,8 +834,11 @@ async def cancel_simulation(execution_id: str):
             "Cancel Failed",
             "error",
             str(e)
+            
         )
-        raise HTTPException(status_code=500, detail=f"Failed to cancel process: {e}")
+        print(str(e))
+        return {"status": "cancelled", "message": "Process already terminated"}
+
     
 @protected_router.get("/files/{file_id}")
 async def get_file(file_id: str):
