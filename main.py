@@ -127,9 +127,7 @@ async def signup(
     user: UserSignUp,
     curr_user: dict = Depends(get_current_user)
 ):
-    print("i am here")
-    # if curr_user["email"].lower() != "css_admin@dmrc.org":
-    if False:
+    if curr_user["email"].lower() != "css_admin@dmrc.org":
         raise HTTPException(
             status_code=403,
             detail="You are not authorized to register users."
