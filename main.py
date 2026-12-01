@@ -90,18 +90,7 @@ async def get_current_user(
 
 
 
-# ---------------- SIGNUP ----------------
-@app.post("/signup")
-async def signup(user: UserSignUp):
-    success = await register_user(user, users_collection)
 
-    if not success:
-        raise HTTPException(
-            status_code=400,
-            detail="Email already registered or invalid domain."
-        )
-
-    return {"message": "Sign up successful."}
 
 
 # ---------------- LOGIN ----------------
@@ -130,6 +119,31 @@ async def login(user: UserLogin):
 protected_router = APIRouter(
     dependencies=[Depends(get_current_user)]
 )
+
+
+# ---------------- SIGNUP ----------------
+@protected_router.post("/signup")
+async def signup(
+    user: UserSignUp,
+    curr_user: dict = Depends(get_current_user)
+):
+    print("i am here")
+    # if curr_user["email"].lower() != "css_admin@dmrc.org":
+    if False:
+        raise HTTPException(
+            status_code=403,
+            detail="You are not authorized to register users."
+        )
+
+    success = await register_user(user, users_collection)
+
+    if not success:
+        raise HTTPException(
+            status_code=400,
+            detail="Email already registered or invalid domain."
+        )
+
+    return {"message": "Sign up successful."}
 
 
 @protected_router.get("/lines")
@@ -695,8 +709,14 @@ async def simulateL5(
 #     return {"message": "File received. Processing started.", "execution_id": execution_id}
 
 @protected_router.get("/notices")
-async def get_notices():
-    notices = await notices_collection.find().sort("timestamp", -1).to_list(20)
+async def get_notices(
+    user: dict = Depends(get_current_user)
+    ):
+    notices = await notices_collection.find(
+                        {"initiatedBy": user["email"]}
+                    ).sort(
+                        "timestamp", -1
+                    ).to_list(20)
     for n in notices:
         n["_id"] = str(n["_id"])
     return notices

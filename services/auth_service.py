@@ -36,6 +36,8 @@ async def register_user(user_data, users_collection):
     new_user = {
         "email": user_data.email,
         "password": hashed_password,
+        "line_no": user_data.line_no,
+        "userType": user_data. userType,
         "created_at": datetime.utcnow()
     }
 

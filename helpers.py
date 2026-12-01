@@ -4,11 +4,18 @@ import shutil
 import threading
 from fastapi import UploadFile
 
+from dotenv import load_dotenv
+load_dotenv()
+
+
 from motor.motor_asyncio import AsyncIOMotorClient
 
+DB_URI = os.getenv("MONGO_URI")
+
+# ASYNC DB CLIENT
 worker_client = AsyncIOMotorClient(
-    "mongodb://localhost:27017",
-    tls=False,
+    DB_URI,
+    tls=False
 )
 
 worker_db = worker_client["user_auth_db"]

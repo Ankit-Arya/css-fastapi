@@ -8,11 +8,11 @@ load_dotenv()
 SECRET_KEY = os.getenv("SECRET_KEY")
 ALGORITHM = os.getenv("ALGORITHM")
 
-uri = "mongodb://localhost:27017"
+DB_URI = os.getenv("MONGO_URI")
 
 # ASYNC DB CLIENT
 client = AsyncIOMotorClient(
-    uri,
+    DB_URI,
     tls=False
 )
 

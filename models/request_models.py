@@ -3,7 +3,8 @@ from pydantic import BaseModel, EmailStr
 class UserSignUp(BaseModel):
     email: EmailStr
     password: str
-
+    line_no : str
+    userType: str
 class UserLogin(BaseModel):
     email: EmailStr
     password: str
