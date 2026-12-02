@@ -2,7 +2,7 @@ from datetime import datetime
 import json
 import signal
 from typing import Optional
-from fastapi import FastAPI, File, Form, HTTPException, Depends, UploadFile, APIRouter
+from fastapi import FastAPI, File, Form, HTTPException, Depends, UploadFile, APIRouter, status
 from models.request_models import UserSignUp, UserLogin, TokenResponse
 from services.auth_service import register_user, authenticate_user, create_access_token
 import certifi
@@ -90,7 +90,16 @@ async def get_current_user(
 
 
 
+async def get_admin_user(
+    user: dict = Depends(get_current_user)
+):
+    if user.get("userType") != "admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Admin access required"
+        )
 
+    return user
 
 
 # ---------------- LOGIN ----------------
@@ -125,12 +134,13 @@ protected_router = APIRouter(
 @protected_router.post("/signup")
 async def signup(
     user: UserSignUp,
-    curr_user: dict = Depends(get_current_user)
+    curr_user: dict = Depends(get_admin_user)
 ):
-    if curr_user["email"].lower() != "css_admin@dmrc.org":
+
+    if user.userType.lower() == "admin":
         raise HTTPException(
             status_code=403,
-            detail="You are not authorized to register users."
+            detail="You are not authorized to create an admin."
         )
 
     success = await register_user(user, users_collection)
@@ -151,7 +161,7 @@ def get_dmrc_lines(curr_user: dict = Depends(get_current_user)):
         "Pink", "Magenta", "Grey", "Orange",
         "Aqua"
     ]
-    if curr_user["email"].lower() == "css_admin@dmrc.org":
+    if curr_user["userType"].lower() == "admin":
         return lines
     curr_line = curr_user["line_no"]
     if curr_line == "L-1":
@@ -727,7 +737,7 @@ async def get_notices(
     user: dict = Depends(get_current_user)
     ):
 
-    if user["email"].lower() == "css_admin@dmrc.org":
+    if user["userType"].lower() == "admin":
         notices = await notices_collection.find().sort(
                 "timestamp", -1
             ).to_list(20)

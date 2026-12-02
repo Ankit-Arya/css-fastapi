@@ -38,6 +38,7 @@ async def register_user(user_data, users_collection):
         "password": hashed_password,
         "line_no": user_data.line_no,
         "userType": user_data. userType,
+        "is_Active": True,
         "created_at": datetime.utcnow()
     }
 
@@ -49,6 +50,8 @@ async def register_user(user_data, users_collection):
 
 async def authenticate_user(email: str, password: str, users_collection):
     user = await users_collection.find_one({"email": email})  # Await the coroutine properly
+    if not user.get("is_active", False):
+        return False
     if user and verify_password(password, user["password"]):
         return True
     return False
