@@ -4,6 +4,7 @@ import shutil
 import threading
 from fastapi import UploadFile
 from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
 import logging
 from dotenv import load_dotenv
 from motor.motor_asyncio import AsyncIOMotorClient
@@ -22,8 +23,8 @@ worker_db = worker_client["user_auth_db"]
 worker_notices_collection = worker_db["notices"]
 
 
-STATUS_FILE = "status_store.json"
-_status_lock = threading.Lock()   # 🔒 global lock for JSON file
+# STATUS_FILE = "status_store.json"
+# _status_lock = threading.Lock()   # 🔒 global lock for JSON file
 
 
 async def save_file_locally(execution_id: str, file: UploadFile) -> str:
@@ -31,8 +32,6 @@ async def save_file_locally(execution_id: str, file: UploadFile) -> str:
     with open(path, "wb") as buffer:
         shutil.copyfileobj(file.file, buffer)
     return path
-
-
 
 
 
@@ -46,7 +45,7 @@ async def update_status(
 ):
     """Atomically update execution status and its steps in MongoDB."""
 
-    now = datetime.now(timezone.utc)
+    now = datetime.now(ZoneInfo("Asia/Kolkata"))
 
     new_step = {
         "name": step_name,
