@@ -49,9 +49,33 @@ async def register_user(user_data, users_collection):
 
 
 async def authenticate_user(email: str, password: str, users_collection):
-    user = await users_collection.find_one({"email": email})  # Await the coroutine properly
+
+    # 1. Find user
+    user = await users_collection.find_one({"email": email})
+
+    # 2. Check whether user exists
+    if not user:
+        return False
+
+    # 3. Check whether account is active
     if not user.get("is_active", False):
         return False
-    if user and verify_password(password, user["password"]):
-        return True
-    return False
+
+    # 4. Verify password
+    if not verify_password(password, user.get("password", "")):
+        return False
+
+    return True
+
+async def update_user_password(userid, new_password: str, users_collection):
+    new_hashed_password = hash_password(new_password)
+    result = await users_collection.update_one(
+            {"_id": userid},
+            {
+                "$set": {
+                    "password": new_hashed_password
+                }
+            }
+        )
+    
+    return result.matched_count > 0

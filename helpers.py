@@ -3,13 +3,13 @@ import json
 import shutil
 import threading
 from fastapi import UploadFile
-
+from datetime import datetime, timezone
+import logging
 from dotenv import load_dotenv
-load_dotenv()
-
-
 from motor.motor_asyncio import AsyncIOMotorClient
 
+load_dotenv()
+logger = logging.getLogger(__name__)
 DB_URI = os.getenv("MONGO_URI")
 
 # ASYNC DB CLIENT
@@ -33,70 +33,107 @@ async def save_file_locally(execution_id: str, file: UploadFile) -> str:
     return path
 
 
-async def update_status(execution_id: str, step_name: str, status: str, message: str = ""):
-    """Thread-safe status update for a given execution_id."""
 
-    #update the status in the mongo db also:
+
+
+
+
+async def update_status(
+    execution_id: str,
+    step_name: str,
+    status: str,
+    message: str = ""
+):
+    """Atomically update execution status and its steps in MongoDB."""
+
+    now = datetime.now(timezone.utc)
+
+    new_step = {
+        "name": step_name,
+        "status": status,
+        "message": message,
+        "updated_at": now
+    }
+
     try:
         result = await worker_notices_collection.update_one(
             {"executionId": execution_id},
-            {
-                "$set": {
-                    "current_status": status
+            [
+                {
+                    "$set": {
+                        "current_status": status,
+                        "steps": {
+                            "$concatArrays": [
+                                {
+                                    "$filter": {
+                                        "input": {
+                                            "$ifNull": ["$steps", []]
+                                        },
+                                        "as": "step",
+                                        "cond": {
+                                            "$ne": [
+                                                "$$step.name",
+                                                step_name
+                                            ]
+                                        }
+                                    }
+                                },
+                                [new_step]
+                            ]
+                        },
+                        "updated_at": now
+                    }
                 }
-            }
+            ]
         )
 
         if result.matched_count == 0:
-            print(f"No notice found for execution_id: {execution_id}")
-        else:
-            print(f"Status updated to {status} for {execution_id}")
+            logger.warning(
+                "No notice found for execution_id: %s",
+                execution_id
+            )
+            return False
 
-    except Exception as e:
-        print(f"Error updating status: {e}")
+        return True
 
-    finally:
-        with _status_lock:
-            # Read existing statuses safely
-            if os.path.exists(STATUS_FILE):
-                try:
-                    with open(STATUS_FILE, "r") as f:
-                        statuses = json.load(f)
-                except json.JSONDecodeError:
-                    # If file got corrupted mid-write, reset it
-                    statuses = {}
-            else:
-                statuses = {}
-
-            steps = statuses.get(execution_id, [])
-
-            # Remove any existing step with same name
-            steps = [step for step in steps if step["name"] != step_name]
-
-            # Add updated step
-            steps.append({
-                "name": step_name,
-                "status": status,
-                "message": message
-            })
-
-            statuses[execution_id] = steps
-
-            # Write atomically: write to temp then replace
-            tmp_file = STATUS_FILE + ".tmp"
-            with open(tmp_file, "w") as f:
-                json.dump(statuses, f, indent=2)
-            os.replace(tmp_file, STATUS_FILE)   # atomic replace
+    except Exception:
+        logger.exception(
+            "Error updating status for execution_id: %s",
+            execution_id
+        )
+        return False
 
 
-def get_status(execution_id: str) -> dict:
-    """Thread-safe status read for a given execution_id."""
-    with _status_lock:
-        if os.path.exists(STATUS_FILE):
-            try:
-                with open(STATUS_FILE, "r") as f:
-                    statuses = json.load(f)
-                    return {"steps": statuses.get(execution_id, [])}
-            except json.JSONDecodeError:
-                return {"steps": []}
-        return {"steps": []}
+async def get_status(execution_id: str) -> dict:
+
+    try:
+        notice = await worker_notices_collection.find_one(
+            {"executionId": execution_id},
+            {
+                "_id": 0,
+                "current_status": 1,
+                "steps": 1
+            }
+        )
+
+        if not notice:
+            return {
+                "current_status": "Unknown",
+                "steps": []
+            }
+
+        return {
+            "current_status": notice.get("current_status", "Unknown"),
+            "steps": notice.get("steps", [])
+        }
+
+    except Exception:
+        logger.exception(
+            "Error fetching status for execution_id: %s",
+            execution_id
+        )
+
+        return {
+            "current_status": "Unknown",
+            "steps": []
+        }

@@ -3,8 +3,8 @@ import json
 import signal
 from typing import Optional
 from fastapi import FastAPI, File, Form, HTTPException, Depends, UploadFile, APIRouter, status
-from models.request_models import UserSignUp, UserLogin, TokenResponse
-from services.auth_service import register_user, authenticate_user, create_access_token
+from models.request_models import UserSignUp, UserLogin, TokenResponse, ChangePassword
+from services.auth_service import register_user, authenticate_user, create_access_token, verify_password, update_user_password
 import certifi
 from fastapi.middleware.cors import CORSMiddleware
 from db_file import users_collection, notices_collection, fs, check_connection, SECRET_KEY, ALGORITHM
@@ -29,7 +29,11 @@ app = FastAPI()
 # Check DB connection at startup
 @app.on_event("startup")
 async def startup_event():
-    await check_connection()  
+    await check_connection()
+    await notices_collection.create_index(
+        "executionId",
+        unique=True
+    )
 
 # Ensure temp_files directory exists
 os.makedirs("temp_files", exist_ok=True)
@@ -754,8 +758,8 @@ async def get_notices(
 
 
 @protected_router.get("/status/{execution_id}")
-def check_status(execution_id: str):
-    return get_status(execution_id)
+async def check_status(execution_id: str):
+    return await get_status(execution_id)
 
 # @protected_router.api_route("/download/{execution_id}", methods=["GET", "HEAD"])
 # def download_file(execution_id: str):
@@ -886,5 +890,53 @@ async def download_error_file(
         filename=os.path.basename(file_path),
         media_type=media_type or "application/octet-stream"
     )
+
+
+@protected_router.post("/change-password")
+async def change_password(
+    data: ChangePassword,
+    curr_user: dict = Depends(get_current_user)
+):
+    current_password = data.current_password.get_secret_value()
+    new_password = data.new_password.get_secret_value()
+    confirm_password = data.confirm_password.get_secret_value()
+
+    # 1. Check whether new passwords match
+    if new_password != confirm_password:
+        raise HTTPException(
+            status_code=400,
+            detail="New passwords do not match."
+        )
+
+    # 2. Verify current password
+    if not verify_password(current_password, curr_user["password"]):
+        raise HTTPException(
+            status_code=400,
+            detail="Current password is incorrect."
+        )
+
+    # 3. Prevent reusing the current password
+    if verify_password(new_password, curr_user["password"]):
+        raise HTTPException(
+            status_code=400,
+            detail="New password must be different from current password."
+        )
+
+    # 4. Update password
+    update_success = await update_user_password(
+        curr_user["_id"],
+        new_password,
+        users_collection
+    )
+
+    if not update_success:
+        raise HTTPException(
+            status_code=404,
+            detail="User not found."
+        )
+
+    return {
+        "message": "Password changed successfully."
+    }
 
 app.include_router(protected_router)
