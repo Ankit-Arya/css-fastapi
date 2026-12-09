@@ -109,12 +109,13 @@ async def main():
                     )
 
             else:
-                subprocess.run(
+                result = subprocess.run(
                     [sys.executable, f"initial_timetable_read_line{line_no}.py", member_id, excel_file],
                     check=True,
                     capture_output=True,
                     text=True
                 )
+                print("STDOUT:", result.stdout, flush=True)
 
         except subprocess.CalledProcessError as e:
 
@@ -181,7 +182,7 @@ async def main():
                 capture_output=True,
                 text=True
             )
-
+            print("STDOUT:", result.stdout, flush=True)
             print("Jurisdiction Extraction completed successfully!", flush=True)
 
         except subprocess.CalledProcessError as e:
@@ -311,7 +312,7 @@ async def main():
                     capture_output=True,
                     text=True
                 )
-
+            print("STDOUT:", result.stdout, flush=True)
             print("Loops Formation completed successfully!", flush=True)
 
         except subprocess.CalledProcessError as e:
@@ -682,6 +683,7 @@ async def main():
                 capture_output=True,
                 text=True
             )
+            print("STDOUT:", result.stdout, flush=True)
 
             print("All scripts executed successfully!", flush=True)
 
