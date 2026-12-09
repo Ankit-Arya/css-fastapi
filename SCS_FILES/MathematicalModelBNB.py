@@ -153,7 +153,7 @@ for xyz in range(1):
                 log(checkser, '\n')
                 missingService.append(checkser)
                 found  = True
-        with open(f"{tempLocation}SOLUTION 1/logfiles/missingServices.csv", 'w', newline='') as csvfile:
+        with open(f"{tempLocation}logfiles/missingServices.csv", 'w', newline='') as csvfile:
             writer = csv.writer(csvfile)
             for ser in missingService:
                 writer.writerow([ser])

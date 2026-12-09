@@ -82,11 +82,11 @@ mergedRakeNum2 = []
 
 #Merging services which have stepback at RI, train id 398 and 399 are not considered for stepback due to OCC instructions
 for i in range(df.shape[0]):
-  if df.iloc[i,0] not in added_services and hhmm2mins(start_time_sbc1) <= hhmm2mins(df.iloc[i,5]) <= hhmm2mins(end_time_sbc1):# and int(df.iloc[i,1]) != 398 and int(df.iloc[i,1]) != 399 and 435 <= hhmm2mins(df.iloc[i,5]) <= 1309:# STEP BACK FOR TIME 07 AM TO 09:49 PM
+  if df.iloc[i,0] not in added_services and hhmm2mins(start_time_sbc1) <= hhmm2mins(df.iloc[i,5]) < hhmm2mins(end_time_sbc1):# and int(df.iloc[i,1]) != 398 and int(df.iloc[i,1]) != 399 and 435 <= hhmm2mins(df.iloc[i,5]) <= 1309:# STEP BACK FOR TIME 07 AM TO 09:49 PM
     if df.iloc[i,4] == "RI" and df.iloc[i,6] =='DN' :
       flag = False
       for j in range(i, df.shape[0]):
-        if df.iloc[j,2] == "RI" and df.iloc[j,6] == 'UP' and df.iloc[j,1] != df.iloc[i,1] and 30 >= timeDiff(df.iloc[i,5], df.iloc[j,3]) > 4 and df.iloc[j,0] not in added_services: # and int(df.iloc[j,1]) != 398 and int(df.iloc[j,1]) != 399 and 
+        if df.iloc[j,2] == "RI" and df.iloc[j,6] == 'UP' and df.iloc[j,1] != df.iloc[i,1] and 35 >= timeDiff(df.iloc[i,5], df.iloc[j,3]) > 8 and df.iloc[j,0] not in added_services: # and int(df.iloc[j,1]) != 398 and int(df.iloc[j,1]) != 399 and 
           added_services.append(df.iloc[i,0])
           added_services.append(df.iloc[j,0])
           rakeNum.append(df.iloc[i,1])
@@ -171,7 +171,7 @@ for i in range(df.shape[0]):
     if df.iloc[i,4] == "DSG" and df.iloc[i,6] == 'UP':
       flag = False
       for j in range(i, df.shape[0]):
-        if df.iloc[j,2] == "DSG" and df.iloc[j,6] == 'DN' and df.iloc[j,1] != df.iloc[i,1] and 30 >= timeDiff(df.iloc[i,5], df.iloc[j,3]) >= 0 and df.iloc[j,0] not in added_services:
+        if df.iloc[j,2] == "DSG" and df.iloc[j,6] == 'DN' and df.iloc[j,1] != df.iloc[i,1] and 35 >= timeDiff(df.iloc[i,5], df.iloc[j,3]) >= 0 and df.iloc[j,0] not in added_services:
           # LN_to_ILOK_rakeJ, ILOK_to_LN_rakeI = False, False
           # for k in range(i-100,j):
           #     if df.iloc[k,1] == df.iloc[j,1] and df.iloc[k,4] == "ILOK" and df.iloc[k,6] == 'DN' and 0 <= timeDiff(df.iloc[k,5], df.iloc[j,3]) <= 15:
